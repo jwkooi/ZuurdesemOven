@@ -2,12 +2,13 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
-#define SCREEN_WIDTH 128 // OLED display width, in pixels
-#define SCREEN_HEIGHT 32 // OLED display height, in pixels
+#define SCREEN_WIDTH 128 // OLED display breedte in pixels
+#define SCREEN_HEIGHT 32 // OLED display hoogte in pixels
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
-const int sensorPin = A0; // De analoge input pin
+const int ntcPin = A0; // Spanningsdeler NTC
+const int potPin = A1; // Potmeter
 
 void setup() {
   Serial.begin(9600);
@@ -18,26 +19,38 @@ void setup() {
   }
   
   display.clearDisplay();
-  display.setTextSize(2);
-  display.setTextColor(WHITE, BLACK);
+  display.setTextSize(2);              // Tekstgrootte 2 = 16 pixels hoog (precies 2 regels op 32px)
+  display.setTextColor(WHITE, BLACK);  // Wist oude karakters achter de tekst
 }
 
 void loop() {
-  // 1. Lees de ruwe waarde uit (0 - 1023)
-  int ruweWaarde = analogRead(sensorPin);
-  
-  // 2. Reken om naar spanning (0.00 - 5.00 Volt)
-  float spanning = ruweWaarde * (5.0 / 1023.0);
+  // 1. Lees de potmeter uit (A1) en reken om naar gewenst bereik (bijv. 15.0 tot 30.0 graden)
+  int ruwePot = analogRead(potPin);
+  float ingesteldeWaarde = 15.0 + (ruwePot / 1023.0) * 15.0; // Bereik: 15.0 - 30.0
 
-  // 3. Toon op het display
-  display.clearDisplay();      // Maakt het scherm eerst helemaal schoon
-  display.setCursor(0, 0);     // Zet cursor linksboven
-  display.println("Spanning:");
+  // 2. Lees de NTC-spanningsdeler uit (A0) met een gemiddelde van 10 metingen voor stabiliteit
+  long totaalNTC = 0;
+  for (int i = 0; i < 10; i++) {
+    totaalNTC += analogRead(ntcPin);
+    delay(2);
+  }
+  float spanningNTC = (totaalNTC / 10.0) * (5.0 / 1023.0);
+
+  // 3. Toon beide waarden op het OLED-display
+  display.clearDisplay();
+
+  // Bovenste regel (Y = 0): Potmeter waarde
+  display.setCursor(0, 0);
+  display.print("Set: ");
+  display.print(ingesteldeWaarde, 1); // 1 decimaal (bijv. 21.5)
+
+  // Onderste regel (Y = 16): NTC spanning
+  display.setCursor(0, 16);
+  display.print("NTC: ");
+  display.print(spanningNTC, 2);      // 2 decimalen (bijv. 2.45)
+  display.print("V");
+
+  display.display();
   
-  display.print(spanning, 2);  // Toont de spanning met 2 decimalen
-  display.println(" V");
-  
-  display.display();           // Ververs het scherm
-  
-  delay(500);                  // Wacht een halve seconde voor de volgende meting
+  delay(100); // Korte vertraging zodat de potmeter soepel en live reageert
 }
